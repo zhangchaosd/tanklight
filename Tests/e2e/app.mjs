@@ -17,7 +17,7 @@ class App {
   constructor(scenario, models) {
     this.scenario = scenario;
     this.home = mkdtempSync('/tmp/tl-');            // socket paths must be short
-    this.env = { ...process.env, TANKLIGHT_HOME: this.home, TANKLIGHT_SIMULATE: models };
+    this.env = { ...process.env, TANKLIGHT_HOME: this.home, TANKLIGHT_SIMULATE: models, TANKLIGHT_HEADLESS: '1' };
   }
   check(what, actual, expected) {
     const ok = JSON.stringify(actual) === JSON.stringify(expected);
@@ -79,7 +79,7 @@ async function adding(app) {
     ['02:00:00:00:00:04', 'XX-1', 'unknown model', false]]);
   const error = async (...args) => (await app.cli('add', ...args)).error;
   app.check('refuses what it cannot control', await Promise.all([error('02:00:00:00:00:03', '--wait', '2'), error('02:00:00:00:00:04', '--wait', '2'), error('AA:AA:AA:AA:AA:AA', '--wait', '1'), error(a, '--wait', '1')]), [
-    'N530S-AT5-Z03 belongs to the older generation, which this app cannot control', 'this lamp model is not in the table',
+    'this lamp model is not supported', 'this lamp model is not supported',
     'the lamp was not found', 'the lamp was not switched off and on in time']);
   const waiting = app.cli('add', a, '--name', '小缸', '--wait', '20');
   await sleep(1000); await app.simulate('power-cycle', 1);

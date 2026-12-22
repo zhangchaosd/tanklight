@@ -60,7 +60,7 @@ nonisolated struct Frame: Equatable {
 }
 
 nonisolated extension Frame {
-    /// Resets the lamp's owner data; the vendor app sends it before it adds a lamp.
+    /// The vendor app sends this before it adds a lamp.
     static let initialize = Frame(.initialize)
     static let queryState = Frame(.queryState, [0])
 
@@ -115,14 +115,17 @@ nonisolated struct LampAdvertisement: Equatable {
     /// True for ten minutes after power-on, the only time a lamp accepts a new owner.
     var isReadyToAdd: Bool
 
-    /// `data` is the manufacturer data: 2 bytes id, 6 bytes power-on time, flags, 1 byte, 6 bytes address.
+    /// `data` is the manufacturer data: 2 bytes id, 6 bytes time, flags, 1 byte, 6 bytes address.
+    /// Some older lamps leave out the address.
     init?(peripheral: UUID, name: String, data: [UInt8], signal: Int) {
-        guard data.count == 16 else { return nil }
+        guard data.count == 10 || data.count == 16 else { return nil }
         let flags = data[8]
         self.peripheral = peripheral
         self.name = name
         self.signal = signal
-        address = data[10...].map { String(format: "%02X", $0) }.joined(separator: ":")
+        address = data.count == 16
+            ? data[10...].map { String(format: "%02X", $0) }.joined(separator: ":")
+            : peripheral.uuidString
         isReadyToAdd = flags >= 0x80 ? flags & 1 == 0 : flags == 0
     }
 }

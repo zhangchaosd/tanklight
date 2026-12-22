@@ -10,6 +10,13 @@ struct NearbyLamp: Identifiable {
     var id: String { advertisement.address }
 }
 
+/// What adding a lamp is waiting for.
+enum AddingStep: Equatable {
+    case looking        // not on the air: no power, or connected to another app
+    case powerCycle     // in range, but switched on too long ago
+    case connecting
+}
+
 /// The user's lamps and the search for new ones.
 @Observable
 final class LampStore {
@@ -50,6 +57,10 @@ final class LampStore {
         lamps.first { $0.address == address }
     }
 
+    func isAdded(_ address: String) -> Bool {
+        lamp(address) != nil
+    }
+
     // MARK: Searching
 
     /// Keeps `nearby` up to date until the calling task is cancelled.
@@ -80,6 +91,11 @@ final class LampStore {
         } else {
             nearby.append(entry)
         }
+        // A lamp moves to the top when it is switched on, which shows which one it is.
+        nearby.sort {
+            ($0.advertisement.isReadyToAdd ? 0 : 1, $0.advertisement.name, $0.id)
+                < ($1.advertisement.isReadyToAdd ? 0 : 1, $1.advertisement.name, $1.id)
+        }
     }
 
     private func radioChanged() {
@@ -90,12 +106,44 @@ final class LampStore {
 
     // MARK: Adding and removing
 
-    /// Takes over a lamp that was just switched on. It does not matter whether the lamp is new or
-    /// belongs to someone's app account; nothing is sent over the internet.
-    func add(_ address: String, name: String? = nil) async throws -> Lamp {
+    /// Adds a lamp as soon as it has been switched off and on again. It does not matter whether the
+    /// lamp is new or belongs to someone's app account; nothing is sent over the internet.
+    func add(
+        _ address: String, name: String? = nil, timeout: Duration = .seconds(600), progress: (AddingStep) -> Void = { _ in }
+    ) async throws -> Lamp {
+        let search = Task { await self.search() }
+        defer { search.cancel() }
+        let deadline = ContinuousClock.now + timeout
+        while true {
+            let found = nearby.first { $0.id == address }
+            let obstacle: LampError
+            switch found?.support {
+            case .none:
+                progress(.looking)
+                obstacle = .notInRange
+            case .olderGeneration, .unknown:
+                throw LampError.unsupported
+            case .supported where found?.advertisement.isReadyToAdd == false:
+                progress(.powerCycle)
+                obstacle = .notReadyToAdd
+            case .supported:
+                progress(.connecting)
+                do {
+                    return try await claim(address, name: name)
+                } catch let error as LampError {
+                    Log.lamp.error("could not add a lamp: \(error, privacy: .public)")
+                    obstacle = error        // Bluetooth is not perfect, so try again
+                }
+            }
+            guard ContinuousClock.now < deadline else { throw obstacle }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+    }
+
+    private func claim(_ address: String, name: String?) async throws -> Lamp {
         guard radio.state == .ready else { throw LampError.bluetoothUnavailable }
         guard let found = nearby.first(where: { $0.id == address }) else { throw LampError.notInRange }
-        guard case .supported(let model) = found.support else { throw LampError.notALamp }
+        guard case .supported(let model) = found.support else { throw LampError.unsupported }
         guard found.advertisement.isReadyToAdd else { throw LampError.notReadyToAdd }
 
         let previous = lamp(address)

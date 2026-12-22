@@ -2,6 +2,8 @@ import CoreBluetooth
 
 /// Reaches lamps with this Mac's Bluetooth.
 final class BluetoothRadio: NSObject, LampRadio {
+    private static let lampMarker = CBUUID(string: "FAFF")
+
     private(set) var state = RadioState.starting
     var onStateChange: () -> Void = {}
     var onAdvertisement: (LampAdvertisement) -> Void = { _ in }
@@ -78,7 +80,9 @@ extension BluetoothRadio: CBCentralManagerDelegate {
               let advertisement = LampAdvertisement(
                 peripheral: peripheral.identifier, name: name, data: Array(data), signal: rssi.intValue)
         else { return }
-        if case .unknown = LampModel.support(forLampNamed: name) { return }
+        // New models show up as unsupported; everything else on the air is not a lamp.
+        let services = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        if case .unknown = LampModel.support(forLampNamed: name), !services.contains(Self.lampMarker) { return }
         if let last = lastAdvertisement[peripheral.identifier], last.duration(to: .now) < .seconds(1) { return }
         lastAdvertisement[peripheral.identifier] = .now
         peripherals[peripheral.identifier] = peripheral

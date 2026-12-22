@@ -1,27 +1,33 @@
 import AppKit
 import Observation
+import ServiceManagement
 
-/// Connects the lamps with HomeKit and keeps both on disk.
+/// Connects the lamps with HomeKit, keeps both on disk and holds the app's settings.
 @Observable
 final class AppModel {
-    enum WindowID: String {
-        case pairing, addLamp
-    }
-
     let homeKit: HAPServer
     let lamps: LampStore
+    let windows = Windows()
 
-    /// Set by the command line to bring up a window; the menu bar item opens it.
-    var requestedWindow: WindowID?
+    /// A sleeping Mac cannot answer HomeKit.
+    var keepsMacAwake: Bool {
+        didSet {
+            updateActivity()
+            save()
+        }
+    }
+
+    private var loginItem = SMAppService.mainApp.status
 
     @ObservationIgnored private let storage: Storage
     @ObservationIgnored private var control: ControlServer?
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    @ObservationIgnored private var activity: (any NSObjectProtocol)?
 
     init(storage: Storage, radio: any LampRadio) throws {
-        try storage.prepare()
         let saved = storage.load() ?? SavedState(homeKit: .random())
         self.storage = storage
+        keepsMacAwake = saved.keepsMacAwake ?? false
         lamps = LampStore(saved: saved.lamps, nextAccessoryID: saved.nextAccessoryID, radio: radio)
 
         var didChange: () -> Void = {}
@@ -32,6 +38,7 @@ final class AppModel {
     }
 
     func start() {
+        updateActivity()
         publish()
         homeKit.start()
         lamps.start()
@@ -45,29 +52,72 @@ final class AppModel {
         }
     }
 
-    func quit() {
+    func stop() {
         save()
         homeKit.stop()
+    }
+
+    func quit() {
+        stop()
         NSApplication.shared.terminate(nil)
     }
 
-    /// Writes what is still pending; call before the app quits.
-    func save() {
+    // MARK: Settings
+
+    var opensAtLogin: Bool {
+        get { loginItem == .enabled || loginItem == .requiresApproval }
+        set {
+            do {
+                try setOpensAtLogin(newValue)
+            } catch {
+                Log.app.error("login item: \(error, privacy: .public)")
+            }
+        }
+    }
+
+    /// The user can switch login items off in System Settings, and only there on again.
+    var isLoginItemBlocked: Bool { loginItem == .requiresApproval }
+
+    func setOpensAtLogin(_ isEnabled: Bool) throws {
+        defer { refreshLoginItem() }
+        if isEnabled {
+            try SMAppService.mainApp.register()
+        } else {
+            try SMAppService.mainApp.unregister()
+        }
+    }
+
+    func refreshLoginItem() {
+        loginItem = SMAppService.mainApp.status
+    }
+
+    /// Without an activity macOS would slow the app down, since it has no window most of the time.
+    private func updateActivity() {
+        activity.map(ProcessInfo.processInfo.endActivity)
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: keepsMacAwake ? .userInitiated : .userInitiatedAllowingIdleSystemSleep,
+            reason: "Serving lamps to HomeKit")
+    }
+
+    // MARK: Changes
+
+    private func save() {
         pendingSave?.cancel()
         pendingSave = nil
-        storage.save(SavedState(homeKit: homeKit.state, lamps: lamps.lamps.map(\.saved), nextAccessoryID: lamps.nextAccessoryID))
+        storage.save(SavedState(
+            homeKit: homeKit.state, lamps: lamps.lamps.map(\.saved), nextAccessoryID: lamps.nextAccessoryID,
+            keepsMacAwake: keepsMacAwake))
     }
 
     private func changed(_ lamp: Lamp?, _ change: Lamp.Change) {
-        guard let lamp else {
+        switch (lamp, change) {
+        case (let lamp?, .power):
+            homeKit.valueChanged(.init(aid: lamp.accessoryID, iid: HAPAccessory.powerID))
+        case (let lamp?, .brightness):
+            homeKit.valueChanged(.init(aid: lamp.accessoryID, iid: HAPAccessory.brightnessID))
+        case (nil, _), (_, .details):
             save()
-            publish()
-            return
-        }
-        switch change {
-        case .power: homeKit.valueChanged(.init(aid: lamp.accessoryID, iid: HAPAccessory.powerID))
-        case .brightness: homeKit.valueChanged(.init(aid: lamp.accessoryID, iid: HAPAccessory.brightnessID))
-        case .details: return save()
+            return publish()
         }
         // Dragging a slider causes many changes; one write at the end is enough.
         guard pendingSave == nil else { return }

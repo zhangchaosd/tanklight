@@ -65,7 +65,8 @@ struct LampAdvertisementTests {
         #expect([0x80, 0x82, 0x00].map { advertisement(flags: $0)?.isReadyToAdd } == [true, true, true])
         #expect([0x81, 0x83, 0x01].map { advertisement(flags: $0)?.isReadyToAdd } == [false, false, false])
         #expect(advertisement(flags: 0x82)?.address == "02:00:00:00:AB:CD")
-        #expect(advertisement(flags: 0x82, count: 10) == nil)
+        #expect(advertisement(flags: 0x82, count: 9) == nil)
+        #expect(advertisement(flags: 0x00, count: 10)?.isReadyToAdd == true)
     }
 }
 
@@ -148,10 +149,7 @@ struct LampBehaviourTests {
     }
 
     private func add() async throws -> Lamp {
-        let search = Task { [store] in await store.search() }
-        defer { search.cancel() }
-        try await until { !store.nearby.isEmpty }
-        let lamp = try await store.add(store.nearby[0].id)
+        let lamp = try await store.add("02:00:00:00:00:01", timeout: .seconds(10))
         try await until { lamp.link == .connected }
         return lamp
     }

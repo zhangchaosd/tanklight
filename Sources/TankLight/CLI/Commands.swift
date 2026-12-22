@@ -99,7 +99,7 @@ struct Commands {
             return ["lamp": describe(lamp)]
 
         case "pair":
-            model.requestedWindow = .pairing
+            model.windows.show(.pairing, for: model)
             return [
                 "paired": model.homeKit.state.isPaired,
                 "setupCode": model.homeKit.state.setupCode,
@@ -119,7 +119,16 @@ struct Commands {
         case "login":
             guard let isEnabled = ["on": true, "off": false][try word(1, "on or off")] else { throw Failure("expected on or off") }
             try model.setOpensAtLogin(isEnabled)
-            return ["opensAtLogin": model.opensAtLogin]
+            return [
+                "opensAtLogin": model.opensAtLogin && !model.isLoginItemBlocked,
+                "nextStep": model.isLoginItemBlocked
+                    ? "Ask the user to allow TankLight in System Settings > General > Login Items & Extensions." : nextStep,
+            ]
+
+        case "awake":
+            guard let isEnabled = ["on": true, "off": false][try word(1, "on or off")] else { throw Failure("expected on or off") }
+            model.keepsMacAwake = isEnabled
+            return ["keepsMacAwake": isEnabled]
 
         case "quit":
             Task {
@@ -140,39 +149,25 @@ struct Commands {
 
     private func add(_ id: String, name: String?, wait: Double, progress: (String) -> Void) async throws -> Lamp {
         try requireBluetooth()
-        let id = id.uppercased()
-        let search = Task { await model.lamps.search() }
-        defer { search.cancel() }
-        let deadline = ContinuousClock.now + .seconds(wait)
-        var told = ""
-        while true {
-            try Task.checkCancellation()
-            let found = model.lamps.nearby.first { $0.id == id }
-            switch found?.support {
-            case .olderGeneration(let name): throw Failure("\(name) belongs to the older generation, which this app cannot control")
-            case .unknown: throw Failure("this lamp model is not in the table", hint: "report its name: \(found!.advertisement.name)")
-            case .supported where found!.advertisement.isReadyToAdd:
-                progress("adding")
-                do {
-                    return try await model.lamps.add(id, name: name)
-                } catch LampError.noReply, LampError.disconnected, LampError.notInRange {
-                    progress("the connection failed, trying again")
-                }
-            default:
-                let message = found == nil
-                    ? "looking for the lamp. \(Self.invisibleLampHint)"
-                    : "the lamp is in range. Ask the user to unplug it, wait ten seconds and plug it in again."
-                if told != message {
-                    told = message
-                    progress(message)
+        var last: AddingStep?
+        do {
+            return try await model.lamps.add(id.uppercased(), name: name, timeout: .seconds(wait)) { step in
+                guard step != last else { return }
+                last = step
+                switch step {
+                case .looking: progress("looking for the lamp. \(Self.invisibleLampHint)")
+                case .powerCycle: progress("the lamp is in range. Ask the user to unplug it, wait ten seconds and plug it in again.")
+                case .connecting: progress("adding the lamp")
                 }
             }
-            guard ContinuousClock.now < deadline else {
-                throw Failure(
-                    found == nil ? "the lamp was not found" : "the lamp was not switched off and on in time",
-                    hint: found == nil ? Self.invisibleLampHint : "A lamp only accepts a new owner during the first ten minutes after power-on.")
-            }
-            try await Task.sleep(for: .milliseconds(500))
+        } catch LampError.notInRange {
+            throw Failure("the lamp was not found", hint: Self.invisibleLampHint)
+        } catch LampError.notReadyToAdd {
+            throw Failure(
+                "the lamp was not switched off and on in time",
+                hint: "A lamp only accepts a new owner during the first ten minutes after power-on.")
+        } catch LampError.unsupported {
+            throw Failure("this lamp model is not supported", hint: "'scan' shows the reason")
         }
     }
 
@@ -201,7 +196,8 @@ struct Commands {
                 "pairedDevices": model.homeKit.state.controllers.count,
                 "connectedDevices": model.homeKit.connectionCount,
             ],
-            "opensAtLogin": model.opensAtLogin,
+            "opensAtLogin": model.opensAtLogin && !model.isLoginItemBlocked,
+            "keepsMacAwake": model.keepsMacAwake,
             "nextStep": nextStep,
         ]
     }
@@ -225,8 +221,7 @@ struct Commands {
         if let lost = model.lamps.lamps.first(where: { !$0.isReachable }) {
             return "\(lost.name) is not connected. \(Self.invisibleLampHint)"
         }
-        if !model.opensAtLogin { return "Ask the user whether the app should open at login; if so run 'login on'." }
-        return "Everything is set up."
+        return "Everything is set up. Optional: 'login on' opens the app at login, 'awake on' stops this Mac from sleeping (a sleeping Mac cannot control the lamps)."
     }
 
     private func describe(_ lamp: Lamp) -> [String: Any] {

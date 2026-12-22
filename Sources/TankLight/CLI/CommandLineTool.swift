@@ -19,6 +19,7 @@ nonisolated struct CommandLineTool {
           pair                            setup code; shows the QR code on screen
           unpair --yes                    forget all phones and hubs
           login <on|off>                  open at login
+          awake <on|off>                  keep this Mac from sleeping; a sleeping Mac cannot control lamps
           quit
 
         <lamp> is the id or the name. Without a command the app itself starts.

@@ -34,4 +34,5 @@ nonisolated enum LampError: Error, Equatable {
     case tokenRejected
     case notReadyToAdd
     case notALamp
+    case unsupported
 }

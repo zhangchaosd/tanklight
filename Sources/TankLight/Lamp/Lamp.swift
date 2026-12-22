@@ -101,6 +101,26 @@ final class Lamp: Identifiable {
         if isOn { deliver() }
     }
 
+    /// The switch and the slider in the menu. As in the Home app, moving the slider switches a lamp on.
+    var power: Bool {
+        get { isOn }
+        set { setPower(newValue) }
+    }
+
+    var level: Double {
+        get { Double(brightness) }
+        set {
+            guard Int(newValue) != brightness || !isOn else { return }
+            setBrightness(max(Int(newValue), 1))
+            if !isOn { setPower(true) }
+        }
+    }
+
+    var presetName: String {
+        get { preset.name }
+        set { setPreset(newValue) }
+    }
+
     func setPreset(_ name: String) {
         preset = model.preset(named: name)
         onChange(.details)

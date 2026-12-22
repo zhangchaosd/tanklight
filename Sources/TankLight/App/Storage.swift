@@ -4,6 +4,7 @@ nonisolated struct SavedState: Codable, Equatable {
     var homeKit: HAPState
     var lamps: [SavedLamp] = []
     var nextAccessoryID = 2         // 1 is the bridge itself
+    var keepsMacAwake: Bool?
 }
 
 /// Reads and writes the app's only file. It holds the keys of the HomeKit bridge and the lamps'
@@ -23,6 +24,12 @@ nonisolated struct Storage {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+    }
+
+    /// False if another copy of the app uses the folder. The lock lasts until the process ends.
+    func lock() -> Bool {
+        let descriptor = open(directory.appending(path: "lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        return descriptor >= 0 && flock(descriptor, LOCK_EX | LOCK_NB) == 0
     }
 
     /// Nil on the first start. A file that cannot be read is kept under another name.
