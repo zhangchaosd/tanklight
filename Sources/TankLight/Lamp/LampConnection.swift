@@ -20,6 +20,20 @@ final class LampConnection {
         return connection
     }
 
+    /// Opens a connection for `body` only and returns after it has really ended.
+    static func use<T>(_ peripheral: UUID, over radio: any LampRadio, _ body: (LampConnection) async throws -> T) async throws -> T {
+        let connection = try await open(peripheral, over: radio)
+        let result: Result<T, any Error>
+        do {
+            result = .success(try await body(connection))
+        } catch {
+            result = .failure(error)
+        }
+        connection.close()
+        await connection.closed()
+        return try result.get()
+    }
+
     func send(_ frame: Frame) {
         wire?.send(frame.bytes)
     }

@@ -121,6 +121,20 @@ final class LampStore {
     ) async throws -> Lamp {
         let search = Task { await self.search() }
         defer { search.cancel() }
+        // A lamp that this app is connected to does not show up on the air.
+        let previous = lamp(address)
+        await previous?.stop()
+        do {
+            return try await claimWhenReady(address, name: name, timeout: timeout, progress: progress)
+        } catch {
+            previous?.start(over: radio)
+            throw error
+        }
+    }
+
+    private func claimWhenReady(
+        _ address: String, name: String?, timeout: Duration, progress: (AddingStep) -> Void
+    ) async throws -> Lamp {
         let deadline = ContinuousClock.now + timeout
         while true {
             let found = nearby.first { $0.id == address }
@@ -154,21 +168,13 @@ final class LampStore {
         guard case .supported(let model) = found.support else { throw LampError.unsupported }
         guard found.advertisement.isReadyToAdd else { throw LampError.notReadyToAdd }
 
-        let previous = lamp(address)
-        await previous?.stop()
-
         let token = UInt32.random(in: 1_000_000_000...1_999_999_999)
-        let report: LampReport
-        do {
-            let connection = try await LampConnection.open(found.advertisement.peripheral, over: radio)
-            defer { connection.close() }
+        let report = try await LampConnection.use(found.advertisement.peripheral, over: radio) { connection in
             try await connection.claim(with: token)
-            report = try await connection.state()
-        } catch {
-            previous?.start(over: radio)
-            throw error
+            return try await connection.state()
         }
 
+        let previous = lamp(address)
         // Keep the colours the lamp shows right now if they are one of the known presets.
         let preset = model.presets.first { $0.steps.contains { model.levels(for: $0.mix) == report.levels } }
             ?? model.defaultPreset

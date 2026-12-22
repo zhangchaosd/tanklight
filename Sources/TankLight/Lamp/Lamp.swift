@@ -210,6 +210,7 @@ final class Lamp: Identifiable {
         guard peripheral != self.peripheral else { return }
         self.peripheral = peripheral
         onChange(.details)
+        guard session != nil else { return }
         await stop()
         start(over: radio)
     }

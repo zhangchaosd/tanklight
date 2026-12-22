@@ -88,10 +88,10 @@ async function adding(app) {
   app.check('told the user what to do', app.progress.includes('unplug it'), true);
   app.check('keeps the colours it had', [added.lamp?.preset, added.lamp?.brightness, added.lamp?.on], ['AT5/正白', 50, true]);
   await app.until('stays connected', () => app.connected());
-  await app.simulate('power-cycle', 1);
-  await app.cli('add', a, '--wait', '20');
+  app.check('adds a lamp again that is connected already', (await app.cli('add', a, '--wait', '1')).ok, true);
   const lamps = (await app.cli('status')).lamps;
   app.check('adding it twice keeps name and accessory', [lamps.map((x) => x.name), app.saved().lamps.map((x) => x.accessoryID)], [['小缸'], [2]]);
+  await app.until('is connected afterwards', () => app.connected());
   app.check('next is pairing', (await app.cli('status')).nextStep.startsWith("Run 'pair'"), true);
   app.check('unknown command', (await app.cli('nonsense')).ok, false);
   await app.simulate('take-over', 1);
