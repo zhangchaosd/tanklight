@@ -7,7 +7,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 app=dist/TankLight.app
-version=$(plutil -extract CFBundleShortVersionString raw Support/Info.plist)
 
 swift build -c release --arch arm64
 binary=$(swift build -c release --arch arm64 --show-bin-path)/TankLight
@@ -31,6 +30,6 @@ else
 fi
 codesign --verify --strict "$app"
 
-archive="TankLight-$version-macos-arm64.zip"
+archive=TankLight-macos-arm64.zip          # without the version, so that links to the latest one keep working
 ditto -c -k --keepParent "$app" "dist/$archive"
 (cd dist && shasum -a 256 "$archive" | tee "$archive.sha256")

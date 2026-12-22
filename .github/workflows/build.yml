@@ -1,0 +1,47 @@
+name: Build
+
+# Pushing a tag such as v0.1.0 also publishes the app as a release.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: swift test
+      - name: Whole app with simulated lamps
+        run: swift build && node Tests/e2e/app.mjs
+      - name: Build the app
+        run: Scripts/build-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TankLight
+          path: dist/TankLight-*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: TankLight
+          path: dist
+      - name: Check that the tag matches the version of the app
+        run: grep -q "<string>${GITHUB_REF_NAME#v}</string>" Support/Info.plist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes ${{ contains(github.ref_name, '-') && '--prerelease' || '' }}

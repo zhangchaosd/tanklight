@@ -37,7 +37,8 @@ struct Snapshots {
 
     private func draw(_ name: String, _ view: some View, wait: Duration = .milliseconds(300)) async throws {
         for (suffix, appearance) in [("", NSAppearance.Name.aqua), ("-dark", .darkAqua)] {
-            let host = NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor)))
+            let active = view.environment(\.controlActiveState, .key)
+            let host = NSHostingView(rootView: active.background(Color(nsColor: .windowBackgroundColor)))
             let window = NSWindow(contentRect: .init(x: -5000, y: -5000, width: 10, height: 10), styleMask: .titled, backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false
             window.appearance = NSAppearance(named: appearance)
