@@ -70,6 +70,9 @@ final class Lamp: Identifiable {
 
     nonisolated var id: String { address }
 
+    /// For the log, which is no place for the names that people give their lamps.
+    private var label: String { "\(model.name) #\(accessoryID)" }
+
     var saved: SavedLamp {
         SavedLamp(
             address: address, peripheral: peripheral, model: model.name, name: name, token: token,
@@ -163,6 +166,7 @@ final class Lamp: Identifiable {
                 attempts += 1
                 if isOn != lampIsOn { settle() }
                 lampIsOn = isOn
+                Log.lamp.info("\(self.label, privacy: .public): set \(self.isOn ? "on" : "off", privacy: .public) \(self.levels, privacy: .public)")
                 connection.send(.mainLight(isOn: isOn, levels: levels))
                 try? await Task.sleep(for: .milliseconds(150))
                 // Lamps do not acknowledge, so ask what became of it once things are quiet.
@@ -204,7 +208,7 @@ final class Lamp: Identifiable {
                     let isRefused = error as? LampError == .tokenRejected
                     link = isRefused ? .refused : .searching
                     delay = isRefused ? .seconds(300) : min(delay * 2, .seconds(30))
-                    Log.lamp.info("\(self.model.name, privacy: .public): \(error, privacy: .public)")
+                    Log.lamp.info("\(self.label, privacy: .public): \(error, privacy: .public)")
                 }
                 guard !Task.isCancelled else { break }
                 let pause = Task { [delay] in _ = try? await Task.sleep(for: delay) }
@@ -248,7 +252,7 @@ final class Lamp: Identifiable {
         self.connection = connection
         let wasReachable = isReachable
         link = .connected
-        Log.lamp.notice("\(self.model.name, privacy: .public): connected")
+        Log.lamp.notice("\(self.label, privacy: .public): connected")
 
         lampIsOn = report.isOn
         settle()                            // it may have got power just now
@@ -270,7 +274,7 @@ final class Lamp: Identifiable {
         heartbeat.cancel()
         self.connection = nil
         link = .searching
-        Log.lamp.notice("\(self.model.name, privacy: .public): disconnected")
+        Log.lamp.notice("\(self.label, privacy: .public): disconnected")
     }
 
     /// Asks the lamp for its state; `received` gets the answer. A lamp that no longer answers is
@@ -281,6 +285,7 @@ final class Lamp: Identifiable {
     }
 
     private func received(_ report: LampReport) {
+        Log.lamp.info("\(self.label, privacy: .public): reports \(report.isOn ? "on" : "off", privacy: .public) \(report.levels, privacy: .public)")
         guard !hasNews else { return }
         lampIsOn = report.isOn
         if report.isOn == isOn, !isOn || report.levels == levels {

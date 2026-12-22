@@ -90,6 +90,7 @@ extension LampConnection {
     /// Every connection starts with this; until then a lamp ignores all commands.
     func unlock(with token: UInt32) async throws {
         let reply = try await request(.verifyToken(token), reply: .tokenReply)
+        Log.lamp.info("password check answered with \(Array(reply.body.prefix(2)), privacy: .public)")
         guard reply.body.starts(with: [1, 0]) else { throw LampError.tokenRejected }
         send(.syncTime(.now))
         try await Task.sleep(for: .milliseconds(150))
@@ -103,6 +104,7 @@ extension LampConnection {
         send(.syncTime(.now))
         try await Task.sleep(for: .milliseconds(150))
         let reply = try await request(.setToken(token), reply: .tokenReply)
+        Log.lamp.info("new password answered with \(Array(reply.body.prefix(2)), privacy: .public)")
         guard reply.body.starts(with: [0, 0]) else { throw LampError.notReadyToAdd }
         try await unlock(with: token)
     }

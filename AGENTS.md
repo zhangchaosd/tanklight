@@ -134,7 +134,7 @@ Mac 屏幕上会出现二维码。请用户：
 查看日志：
 
 ```bash
-log show --last 10m --info --style compact --predicate 'subsystem == "io.github.zhangchaosd.tanklight"'
+/usr/bin/log show --last 10m --info --style compact --predicate 'subsystem == "io.github.zhangchaosd.tanklight"'
 ```
 
 `~/Library/Application Support/TankLight/state.json` 里有灯的密码和 HomeKit 密钥。不要读取、展示或上传它。
