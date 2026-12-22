@@ -9,6 +9,9 @@ protocol LampRadio: AnyObject {
     var isScanning: Bool { get set }
     var onAdvertisement: (LampAdvertisement) -> Void { get set }
 
+    /// How long a lamp may take to fade in or out.
+    var fadeTime: Duration { get }
+
     /// Returns once messages can be exchanged. A patient caller waits as long as it takes for the lamp
     /// to come into range. `received` gets every message, `closed` is called once when the connection
     /// has ended for whatever reason.

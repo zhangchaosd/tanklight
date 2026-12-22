@@ -6,6 +6,7 @@ final class SimulatedRadio: LampRadio {
     private(set) var state = RadioState.starting
     var onStateChange: () -> Void = {}
     var isScanning = false
+    let fadeTime = Duration.seconds(2)
     var onAdvertisement: (LampAdvertisement) -> Void = { _ in }
 
     private(set) var lamps: [SimulatedLamp]
@@ -75,8 +76,11 @@ final class SimulatedLamp {
     let address: [UInt8]
 
     fileprivate(set) var hasPower = true
-    fileprivate(set) var isOn = true
+    fileprivate(set) var isOn = true {
+        didSet { if isOn != oldValue { switched = .now } }
+    }
     fileprivate(set) var levels: [UInt8]
+    private var switched = ContinuousClock.now - .seconds(60)
     fileprivate var wire: SimulatedWire?
     fileprivate var isUnlocked = false
     private var token: UInt32 = 1_700_000_000               // set by some other app
@@ -103,6 +107,14 @@ final class SimulatedLamp {
         token = saved.token
         isOn = saved.isOn
         levels = model.levels(for: model.preset(named: saved.preset).mix(at: saved.brightness))
+    }
+
+    /// Whether real lamps report the levels of the moment while they fade in, or the ones they are
+    /// heading for, is not known. These do the former, which is harder to deal with.
+    private var reportedLevels: [UInt8] {
+        guard isOn else { return [0, 0, 0, 0, 0] }
+        let progress = min(switched.duration(to: .now) / .seconds(1.5), 1)
+        return levels.map { UInt8(Double($0) * progress) }
     }
 
     private var isFresh: Bool { poweredOn.duration(to: .now) < .seconds(600) }
@@ -171,7 +183,7 @@ final class SimulatedLamp {
     }
 
     private func report(kind: UInt8) {
-        reply(.state, [kind, 0, 0, isOn ? 1 : 0, 1, 0] + (isOn ? levels : [0, 0, 0, 0, 0]) + [0, 0])
+        reply(.state, [kind, 0, 0, isOn ? 1 : 0, 1, 0] + reportedLevels + [0, 0])
     }
 
     private func reply(_ command: Frame.Command, _ body: [UInt8]) {

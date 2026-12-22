@@ -183,6 +183,24 @@ struct LampBehaviourTests {
         try await until { radio.lamps[0].isOn && radio.lamps[0].levels == lamp.model.levels(for: lamp.preset.mix(at: 40)) }
     }
 
+    @Test(.timeLimit(.minutes(1))) func `a fade is neither cut short nor mistaken for another brightness`() async throws {
+        let lamp = try await add()
+        lamp.setBrightness(70)
+        lamp.setPower(false)
+        try await until { !radio.lamps[0].isOn }
+        let before = radio.lamps[0].lightCommands
+        var changes: [Lamp.Change] = []
+        lamp.onChange = { changes.append($0) }
+        lamp.setPower(true)
+        try await Task.sleep(for: .seconds(3))
+        #expect(radio.lamps[0].isOn && radio.lamps[0].lightCommands == before + 1)
+        #expect(changes == [.power] && lamp.brightness == 70)
+
+        // Once it is over, differences count again.
+        radio.lamps[0].change(isOn: true, levels: lamp.model.levels(for: lamp.preset.mix(at: 30)))
+        try await until { lamp.brightness == 30 }
+    }
+
     @Test(.timeLimit(.minutes(1))) func `a lamp that someone else took over says so`() async throws {
         let lamp = try await add()
         radio.lamps[0].changeOwner()

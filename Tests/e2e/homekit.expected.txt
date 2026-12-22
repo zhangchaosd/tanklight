@@ -1,0 +1,53 @@
+identify while unpaired                        204
+accessories without encryption                 470
+pair with a wrong code                         M4 error 2
+verify before pairing                          M4 error 2
+pair with the right code                       paired
+pair a second time                             M2 error 6
+identify while paired                          400
+verify as a stranger                           M4 error 2
+verify                                         verified
+accessory ids                                  [1,2]
+On                                             {"format":"bool","perms":["pr","pw","ev"],"type":"25"}
+Brightness                                     {"format":"int","maxValue":100,"minStep":1,"minValue":0,"perms":["pr","pw","ev"],"type":"8","unit":"percentage"}
+information service                            [1,"14","20","21","23","30","52"]
+unique instance ids                            true
+turn on at 60 %                                [204,[]]
+read both                                      [200,[{"value":true},{"value":60}]]
+read with metadata                             [200,[{"ev":false,"format":"int","maxValue":100,"minStep":1,"minValue":0,"perms":["pr","pw","ev"],"type":"8","unit":"percentage","value":60}]]
+write 1 instead of true                        [[204,[]],[204,[]],[200,[{"value":true}]]]
+write to a read-only characteristic            [207,[{"status":-70404}]]
+write to an unknown characteristic             [207,[{"status":-70409}]]
+read an unknown accessory                      [207,[{"status":-70409}]]
+read without ids                               400
+write with response                            [204,[]]
+request in single bytes                        [204,[]]
+request of several frames                      [204,[]]
+two requests at once                           [[200,[{"value":63}]],[200,[{"value":true}]]]
+unknown path                                   404
+prepare                                        {"status":0}
+timed write                                    [204,[]]
+subscribe                                      [204,[]]
+subscribe to a constant                        207
+add a hub                                      ok
+verify as the hub                              verified
+hub dims                                       [204,[]]
+phone is told                                  [30]
+hub is not told                                []
+phone dims                                     [204,[]]
+phone gets no echo                             []
+a dragged slider ends with                     [50,true]
+no events after unsubscribing                  []
+list                                           [["phone",true],["hub",true]]
+add a guest                                    ok
+verify as the guest                            verified
+guest can read                                 200
+guest cannot list                              error 2
+remove the hub                                 ok
+hub is disconnected                            true
+hub cannot return                              M4 error 2
+remove the phone                               ok
+phone is disconnected                          true
+guest cannot return                            M4 error 2
+pair again                                     paired
+clean up                                       ok

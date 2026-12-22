@@ -51,6 +51,11 @@ final class Lamp: Identifiable {
     @ObservationIgnored private var hasNews = false         // the lamp does not know our latest state yet
     @ObservationIgnored private var attempts = 0            // how often we sent it without seeing it arrive
 
+    @ObservationIgnored private var lampIsOn = false        // as far as we know
+    @ObservationIgnored private var fadeTime = Duration.zero
+    @ObservationIgnored private var settled = ContinuousClock.now
+    @ObservationIgnored private var laterLook: Task<Void, any Error>?
+
     init(_ saved: SavedLamp, model: LampModel) {
         address = saved.address
         peripheral = saved.peripheral
@@ -156,6 +161,8 @@ final class Lamp: Identifiable {
             while hasNews, let connection {
                 hasNews = false
                 attempts += 1
+                if isOn != lampIsOn { settle() }
+                lampIsOn = isOn
                 connection.send(.mainLight(isOn: isOn, levels: levels))
                 try? await Task.sleep(for: .milliseconds(150))
                 // Lamps do not acknowledge, so ask what became of it once things are quiet.
@@ -168,10 +175,25 @@ final class Lamp: Identifiable {
         }
     }
 
+    /// Lamps fade when they are switched on or off. Until that is over, the levels they report may be
+    /// halfway: they are no reason to send a message again, which would cut the fade short, and none
+    /// to change the brightness we show. So have another look afterwards.
+    private func settle() {
+        settled = .now + fadeTime
+        laterLook?.cancel()
+        laterLook = Task {
+            try await Task.sleep(until: settled)
+            await refresh()
+        }
+    }
+
+    private var isSettling: Bool { ContinuousClock.now < settled }
+
     // MARK: Connection
 
     func start(over radio: any LampRadio) {
         guard session == nil else { return }
+        fadeTime = radio.fadeTime
         session = Task {
             var delay = Duration.seconds(1)
             while !Task.isCancelled {
@@ -195,6 +217,7 @@ final class Lamp: Identifiable {
     func stop() async {
         session?.cancel()
         pause?.cancel()
+        laterLook?.cancel()
         connection?.close()
         await session?.value
         session = nil
@@ -227,10 +250,14 @@ final class Lamp: Identifiable {
         link = .connected
         Log.lamp.notice("\(self.model.name, privacy: .public): connected")
 
-        if hasNews, wasReachable {
+        lampIsOn = report.isOn
+        settle()                            // it may have got power just now
+        if hasNews || attempts > 0, wasReachable {
+            hasNews = true
             startDelivery()                 // finish what the interruption held up
         } else {
             hasNews = false
+            attempts = 0
             adopt(report)
         }
         let heartbeat = Task {
@@ -255,28 +282,31 @@ final class Lamp: Identifiable {
 
     private func received(_ report: LampReport) {
         guard !hasNews else { return }
+        lampIsOn = report.isOn
         if report.isOn == isOn, !isOn || report.levels == levels {
             attempts = 0
+        } else if report.isOn == isOn, isSettling {
+            // probably on its way there
         } else if (1...2).contains(attempts) {
             hasNews = true                  // our message got lost
             startDelivery()
-        } else {
+        } else if attempts == 0 || !isSettling {
             attempts = 0
             adopt(report)                   // changed by a button, a schedule or a power cut
         }
     }
 
     private func adopt(_ report: LampReport) {
-        if report.isOn {
-            let level = preset.brightness(of: report.levels, in: model, current: brightness)
-            if level != brightness {
-                brightness = level
-                onChange(.brightness)
-            }
-        }
         if report.isOn != isOn {
             isOn = report.isOn
             onChange(.power)
+            settle()
+        }
+        guard isOn, !isSettling else { return }
+        let level = preset.brightness(of: report.levels, in: model, current: brightness)
+        if level != brightness {
+            brightness = level
+            onChange(.brightness)
         }
     }
 }

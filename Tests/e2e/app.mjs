@@ -5,6 +5,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Connection, Controller, pairings } from './controller.mjs';
 
 const executable = path.resolve(process.argv[2] ?? '.build/debug/TankLight');
@@ -174,11 +175,24 @@ async function sharing(app) {
   app.check('phones are disconnected', p.closed, true);
 }
 
+async function protocol(app) {
+  await app.launch();
+  await app.cli('add', a);
+  const { setupCode } = await app.cli('pair');
+  const script = fileURLToPath(new URL('homekit.mjs', import.meta.url));
+  const output = await new Promise((resolve) => execFile(process.execPath, [script, app.saved().homeKit.port, setupCode], (_, stdout) => resolve(stdout)));
+  const expected = readFileSync(new URL('homekit.expected.txt', import.meta.url), 'utf8').trim().split('\n');
+  const steps = output.trim().split('\n');
+  expected.forEach((line, i) => app.check(line.slice(0, 46).trim(), steps[i], line));
+  app.check('no more steps than that', steps.length, expected.length);
+}
+
 const apps = [];
 setTimeout(() => { console.log('FAIL took longer than a minute'); apps.forEach((x) => x.process?.kill()); process.exit(1); }, 60_000);
 const fresh = 'NL-5S-530-S41*,NL-6S-6140-P32*';
 await Promise.all([
   [adding, 'NL-5S-530-S41,NL-6S-6140-P32,N530S-AT5-Z03,XX-1'], [control, fresh], [trouble, fresh], [sharing, fresh],
+  [protocol, 'NL-5S-530-S41*'],
 ].map(async ([scenario, models]) => {
   const app = new App(scenario.name, models);
   apps.push(app);

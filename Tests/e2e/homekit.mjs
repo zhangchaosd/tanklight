@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Drives a HomeKit bridge through everything a phone does and prints one line per step.
 //   node homekit.mjs <port> <setup code> [--no-slices]
-// The output has no random parts, so two bridges can be compared with `diff`. hap-nodejs drops the
-// connection when a frame arrives in tiny pieces; use --no-slices to compare the rest with it.
+// The output has no random parts: app.mjs compares it with homekit.expected.txt, and two bridges can
+// be compared with `diff`. hap-nodejs drops the connection when a frame arrives in tiny pieces; use
+// --no-slices to compare the rest with it.
 import { Connection, Controller, pairings } from './controller.mjs';
 
 const port = Number(process.argv[2]), code = process.argv[3];

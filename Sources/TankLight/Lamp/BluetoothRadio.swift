@@ -7,6 +7,8 @@ final class BluetoothRadio: NSObject, LampRadio {
     private(set) var state = RadioState.starting
     var onStateChange: () -> Void = {}
     var onAdvertisement: (LampAdvertisement) -> Void = { _ in }
+    let fadeTime = Duration.seconds(10)         // on the safe side
+
     var isScanning = false {
         didSet { if isScanning != oldValue { updateScan() } }
     }
