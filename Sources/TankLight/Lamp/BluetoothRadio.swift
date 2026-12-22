@@ -22,7 +22,7 @@ final class BluetoothRadio: NSObject, LampRadio {
     }
 
     func connect(
-        to id: UUID, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
+        to id: UUID, patiently: Bool, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
     ) async throws -> any LampWire {
         guard state == .ready else { throw LampError.bluetoothUnavailable }
         guard let peripheral = peripherals[id] ?? central.retrievePeripherals(withIdentifiers: [id]).first else {
@@ -32,7 +32,7 @@ final class BluetoothRadio: NSObject, LampRadio {
         let wire = BluetoothWire(peripheral: peripheral, central: central, received: received, closed: closed)
         wires[id] = wire
         do {
-            try await wire.open()
+            try await wire.open(patiently: patiently)
             return wire
         } catch {
             if wires[id] === wire { wires[id] = nil }
@@ -114,6 +114,7 @@ private final class BluetoothWire: NSObject, LampWire {
     private let closed: () -> Void
     private var toLamp: CBCharacteristic?
     private var opening: CheckedContinuation<Void, any Error>?
+    private var timer: Task<Void, any Error>?
     private var isOpen = false
 
     init(peripheral: CBPeripheral, central: CBCentralManager, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void) {
@@ -123,12 +124,10 @@ private final class BluetoothWire: NSObject, LampWire {
         self.closed = closed
     }
 
-    func open() async throws {
-        let timer = Task {
-            try await Task.sleep(for: .seconds(20))
-            fail(.notInRange)
-        }
-        defer { timer.cancel() }
+    /// CoreBluetooth itself never gives up connecting, which is what a patient caller wants.
+    func open(patiently: Bool) async throws {
+        if !patiently { startTimer() }
+        defer { timer?.cancel() }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 opening = continuation
@@ -150,6 +149,7 @@ private final class BluetoothWire: NSObject, LampWire {
     }
 
     func didConnect() {
+        startTimer()
         peripheral.discoverServices([Self.service])
     }
 
@@ -158,6 +158,14 @@ private final class BluetoothWire: NSObject, LampWire {
         guard isOpen else { return }
         isOpen = false
         closed()
+    }
+
+    private func startTimer() {
+        timer?.cancel()
+        timer = Task {
+            try await Task.sleep(for: .seconds(20))
+            fail(.notInRange)
+        }
     }
 
     private func fail(_ error: LampError) {

@@ -9,10 +9,11 @@ protocol LampRadio: AnyObject {
     var isScanning: Bool { get set }
     var onAdvertisement: (LampAdvertisement) -> Void { get set }
 
-    /// Returns once messages can be exchanged. `received` gets every message, `closed` is called once
-    /// when the connection has ended for whatever reason.
+    /// Returns once messages can be exchanged. A patient caller waits as long as it takes for the lamp
+    /// to come into range. `received` gets every message, `closed` is called once when the connection
+    /// has ended for whatever reason.
     func connect(
-        to peripheral: UUID, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
+        to peripheral: UUID, patiently: Bool, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
     ) async throws -> any LampWire
 }
 

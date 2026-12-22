@@ -11,7 +11,7 @@ struct SettingsView: View {
             AboutSection()
         }
         .formStyle(.grouped)
-        .frame(width: 440, height: 520)
+        .frame(width: 440, height: 600)
     }
 }
 

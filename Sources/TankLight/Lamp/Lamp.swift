@@ -71,11 +71,16 @@ final class Lamp: Identifiable {
             accessoryID: accessoryID, preset: preset.name, isOn: isOn, brightness: brightness)
     }
 
+    /// Since when the lamp has been out of reach.
+    var searchTime: Duration {
+        link == .searching ? lostSince.duration(to: .now) : .zero
+    }
+
     /// Short interruptions are normal with Bluetooth, so HomeKit only hears about longer ones.
     var isReachable: Bool {
         switch link {
         case .connected: true
-        case .searching: lostSince.duration(to: .now) < .seconds(30)
+        case .searching: searchTime < .seconds(30)
         case .refused: false
         }
     }
@@ -195,17 +200,22 @@ final class Lamp: Identifiable {
         session = nil
     }
 
-    /// The lamp was seen on the air, or Bluetooth came back: no need to wait for the next attempt.
-    func retrySoon(at peripheral: UUID? = nil) {
-        if let peripheral, peripheral != self.peripheral {
-            self.peripheral = peripheral
-            onChange(.details)
-        }
+    /// Bluetooth came back: no need to wait for the next attempt.
+    func retrySoon() {
         if link != .refused { pause?.cancel() }
     }
 
+    /// macOS can give a lamp a new identifier, for example after a reset of its Bluetooth settings.
+    func moved(to peripheral: UUID, over radio: any LampRadio) async {
+        guard peripheral != self.peripheral else { return }
+        self.peripheral = peripheral
+        onChange(.details)
+        await stop()
+        start(over: radio)
+    }
+
     private func stayConnected(over radio: any LampRadio) async throws {
-        let connection = try await LampConnection.open(peripheral, over: radio)
+        let connection = try await LampConnection.open(peripheral, patiently: true, over: radio)
         defer { connection.close() }
         try await connection.unlock(with: token)
         let report = try await connection.state()

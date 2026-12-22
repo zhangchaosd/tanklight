@@ -53,11 +53,28 @@ struct Notice: View {
         VStack(alignment: .leading, spacing: 4) {
             Label(text, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
             if let settings {
                 Link("打开系统设置", destination: settings.url)
             }
         }
         .font(.callout)
+    }
+}
+
+/// Only visible when phones cannot find this Mac.
+struct NetworkNotice: View {
+    let network: HAPServer.NetworkState
+
+    var body: some View {
+        switch network {
+        case .stopped, .starting, .advertised:
+            EmptyView()
+        case .denied:
+            Notice(text: "没有本地网络权限，「家庭」App 找不到灯具", settings: .localNetwork)
+        case .failed:
+            Notice(text: "「家庭」App 暂时找不到灯具，正在重试。如果有窗口询问本地网络，请点“允许”", settings: nil)
+        }
     }
 }
 
@@ -165,9 +182,7 @@ private struct HomeStatus: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if case .blocked = model.homeKit.network {
-                Notice(text: "没有本地网络权限，「家庭」App 找不到灯具", settings: .localNetwork)
-            }
+            NetworkNotice(network: model.homeKit.network)
             HStack {
                 Label(model.homeKit.state.isPaired ? "已加入「家庭」" : "尚未加入「家庭」", systemImage: "house")
                 Spacer()

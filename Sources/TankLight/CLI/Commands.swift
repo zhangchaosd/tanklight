@@ -184,7 +184,8 @@ struct Commands {
         let network: String = switch model.homeKit.network {
         case .stopped, .starting: "starting"
         case .advertised: "visible"
-        case .blocked(let reason): "blocked: \(reason)"
+        case .denied: "denied"
+        case .failed(let reason): "failed, trying again: \(reason)"
         }
         return [
             "version": AppInfo.version,
@@ -210,8 +211,13 @@ struct Commands {
         case .unsupported: return "This Mac has no Bluetooth LE, so it cannot reach the lamps."
         case .ready: break
         }
-        if case .blocked = model.homeKit.network {
+        switch model.homeKit.network {
+        case .advertised:
+            break
+        case .denied:
             return "Ask the user to switch on TankLight in System Settings > Privacy & Security > Local Network."
+        case .stopped, .starting, .failed:
+            return "Phones cannot find this Mac yet. If a dialog on this Mac asks about local networks, ask the user to allow it. Then run 'status' again."
         }
         if model.lamps.lamps.isEmpty { return "Run 'scan' to find lamps, then 'add <id>'." }
         if let refused = model.lamps.lamps.first(where: { $0.link == .refused }) {

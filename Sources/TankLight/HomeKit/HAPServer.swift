@@ -1,4 +1,5 @@
 import CryptoKit
+import dnssd
 import Foundation
 import Network
 import Observation
@@ -9,9 +10,10 @@ import Observation
 final class HAPServer {
     enum NetworkState: Equatable {
         case stopped
-        case starting
+        case starting               // also while the user has not answered the permission dialog
         case advertised(port: UInt16)
-        case blocked(String)
+        case denied                 // no permission to use the local network
+        case failed(String)         // is tried again
     }
 
     private(set) var state: HAPState {
@@ -113,7 +115,7 @@ final class HAPServer {
 
     func start() {
         guard listener == nil else { return }
-        network = .starting
+        if network == .stopped { network = .starting }
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.enableKeepalive = true
@@ -123,7 +125,7 @@ final class HAPServer {
         let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.allowLocalEndpointReuse = true
         let port = state.port.flatMap(NWEndpoint.Port.init(rawValue:)) ?? .any
-        guard let listener = try? NWListener(using: parameters, on: port) else { return retry(after: "listener") }
+        guard let listener = try? NWListener(using: parameters, on: port) else { return retry(after: nil) }
         self.listener = listener
 
         listener.stateUpdateHandler = { [weak self] state in
@@ -154,24 +156,25 @@ final class HAPServer {
         switch newState {
         case .ready:
             if let port = listener?.port?.rawValue, port != state.port { state.port = port }
-        case .waiting(let error):
-            Log.homeKit.error("listener is waiting: \(error, privacy: .public)")
-            network = .blocked(error.localizedDescription)
-        case .failed(let error):
-            state.port = nil        // may be taken by another program
-            retry(after: error.localizedDescription)
+        case .waiting(let error), .failed(let error):
+            Log.homeKit.error("listener: \(error, privacy: .public)")
+            if case .posix = error { state.port = nil }        // may be taken by another program
+            retry(after: error)
         default:
             break
         }
     }
 
-    private func retry(after reason: String) {
-        Log.homeKit.error("listener failed: \(reason, privacy: .public)")
-        stop()
-        network = .blocked(reason)
+    /// Replaces the listener after a while. Controllers that are connected already stay connected.
+    private func retry(after error: NWError?) {
+        listener?.stateUpdateHandler = nil
+        listener?.cancel()
+        listener = nil
+        let isDenied = if case .dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied)) = error { true } else { false }
+        network = isDenied ? .denied : .failed(error?.localizedDescription ?? "no listener")
         Task {
             try? await Task.sleep(for: .seconds(5))
-            if case .blocked = network { start() }
+            if network != .stopped { start() }
         }
     }
 

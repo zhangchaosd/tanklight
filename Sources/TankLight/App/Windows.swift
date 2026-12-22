@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The app's windows. It has no Dock icon, so a window must also bring the app to the front.
-final class Windows {
+final class Windows: NSObject, NSWindowDelegate {
     enum Kind {
         case addLamp, pairing, settings
     }
@@ -11,16 +11,26 @@ final class Windows {
 
     func show(_ kind: Kind, for model: AppModel) {
         guard !Launch.isHeadless else { return }
-        if windows[kind]?.isVisible != true {
+        if windows[kind] == nil {
             let window = NSWindow(contentViewController: content(of: kind, for: model))
             window.title = title(of: kind)
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             windows[kind] = window
         }
         NSApplication.shared.activate()
         windows[kind]?.makeKeyAndOrderFront(nil)
+        // Otherwise the first name in the settings would be selected, ready to be overwritten.
+        windows[kind]?.makeFirstResponder(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow else { return }
+        windows = windows.filter { $0.value !== window }
+        // Views in a closed window live on, and so would the search for lamps.
+        window.contentViewController = nil
     }
 
     /// Goes straight to adding `again`, a lamp that someone else has taken over.
@@ -33,7 +43,6 @@ final class Windows {
 
     func close(_ kind: Kind) {
         windows[kind]?.close()
-        windows[kind] = nil
     }
 
     private func title(of kind: Kind) -> String {

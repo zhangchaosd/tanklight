@@ -31,7 +31,7 @@ class App {
   async launch() {
     this.process = spawn(executable, [], { env: this.env, stdio: 'inherit' });
     for (let i = 0; i < 50 && !existsSync(path.join(this.home, 'control.sock')); i++) await sleep(100);
-    await sleep(300);
+    for (let i = 0; i < 50 && (await this.cli('status')).homeKit?.network !== 'visible'; i++) await sleep(100);
   }
   async quit() {
     await this.cli('quit');
@@ -140,6 +140,10 @@ async function trouble(app) {
   await app.simulate('disconnect', 1);
   app.check('a short interruption stays hidden', [await p.put([[2, 12, 60]]), (await p.get('2.12'))[0]], [204, 200]);
   await app.until('the command arrives after reconnecting', () => app.shows(1, [68, 55, 79, 43, 0]));
+  await app.simulate('power-cycle', 1);
+  await sleep(500);
+  app.check('notices a power cut', (await app.lamp(0)).connection, 'searching');
+  await app.until('and reconnects as soon as the lamp is back', () => app.connected(), 3000);
 
   await sleep(1200);
   const before = JSON.stringify(app.saved());

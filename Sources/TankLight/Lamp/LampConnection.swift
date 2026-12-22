@@ -13,10 +13,10 @@ final class LampConnection {
     private var waiting: (reply: Frame.Command, continuation: CheckedContinuation<Frame, any Error>)?
     private var closing: [CheckedContinuation<Void, Never>] = []
 
-    static func open(_ peripheral: UUID, over radio: any LampRadio) async throws -> LampConnection {
+    static func open(_ peripheral: UUID, patiently: Bool = false, over radio: any LampRadio) async throws -> LampConnection {
         let connection = LampConnection()
         connection.wire = try await radio.connect(
-            to: peripheral, received: { connection.receive($0) }, closed: { connection.finish() })
+            to: peripheral, patiently: patiently, received: { connection.receive($0) }, closed: { connection.finish() })
         return connection
     }
 

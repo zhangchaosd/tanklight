@@ -1,0 +1,86 @@
+/* The keys are the Chinese texts in the source code. */
+
+/* Menu */
+"水族灯" = "Aquarium light";
+"还没有灯具" = "No lamps yet";
+"添加灯具…" = "Add Lamp…";
+"设置…" = "Settings…";
+"退出" = "Quit";
+"开关" = "Power";
+"亮度" = "Brightness";
+"光色" = "Colour";
+"未连接。请确认灯已通电，并退出厂家 App" = "Not connected. Check that the lamp has power and quit the vendor’s app";
+"这盏灯已被其他 App 重新绑定" = "Another app has taken over this lamp";
+"重新添加…" = "Add Again…";
+"已加入「家庭」" = "Added to Apple Home";
+"尚未加入「家庭」" = "Not in Apple Home yet";
+"加入…" = "Add…";
+
+/* Problems */
+"打开系统设置" = "Open System Settings";
+"蓝牙已关闭，无法连接灯具" = "Bluetooth is off, so the lamps cannot be reached";
+"没有蓝牙权限，无法连接灯具" = "TankLight may not use Bluetooth, so it cannot reach the lamps";
+"这台 Mac 不支持低功耗蓝牙" = "This Mac does not support Bluetooth Low Energy";
+"没有本地网络权限，「家庭」App 找不到灯具" = "TankLight may not use the local network, so the Home app cannot find the lamps";
+"「家庭」App 暂时找不到灯具，正在重试。如果有窗口询问本地网络，请点“允许”" = "The Home app cannot find the lamps yet, trying again. If a dialog asks about local networks, choose “Allow”";
+"请在弹出的窗口中允许使用蓝牙" = "Please allow Bluetooth in the dialog";
+
+/* Adding a lamp */
+"添加灯具" = "Add Lamp";
+"附近的灯具" = "Lamps nearby";
+"正在搜索…" = "Searching…";
+"找不到灯？请先在所有手机上完全退出厂家 App，灯一次只能连接一个设备。刚通电的灯会排在最前面。" = "Cannot find a lamp? Quit the vendor’s app on every phone first, because a lamp only talks to one device at a time. Lamps that were just switched on are listed first.";
+"添加" = "Add";
+"重新添加" = "Add Again";
+"上一代灯具，暂不支持" = "Older generation, not supported yet";
+"未收录的型号，暂不支持" = "Unknown model, not supported yet";
+"已经添加过" = "Already added";
+"刚通电，可以直接添加" = "Just switched on, ready to add";
+"添加时需要断电再通电" = "Needs to be unplugged and plugged in to be added";
+"请给这盏灯断电再通电" = "Unplug the lamp and plug it in again";
+"拔掉电源，等 10 秒，再插上。灯只在刚通电的 10 分钟内接受新的控制者，通电后会自动继续。" = "Pull the plug, wait 10 seconds and plug it in again. A lamp only accepts a new owner during its first 10 minutes. This continues by itself once the lamp is on.";
+"正在等待灯具上线…" = "Waiting for the lamp…";
+"请确认灯已通电。如果一直没有反应，请在所有手机上完全退出厂家 App。" = "Check that the lamp has power. If nothing happens, quit the vendor’s app on every phone.";
+"正在添加…" = "Adding…";
+"请保持灯通电，这需要几秒钟。" = "Keep the lamp plugged in. This takes a few seconds.";
+"没有添加成功" = "The lamp was not added";
+"请把灯放在离 Mac 近一些的地方，再试一次。" = "Bring the lamp and the Mac closer together and try again.";
+"返回" = "Back";
+"添加成功" = "Lamp added";
+"名称" = "Name";
+"这盏灯会自动出现在「家庭」App 里，可能需要等几秒。" = "The lamp appears in the Home app by itself. This can take a few seconds.";
+"接下来用 iPhone 扫描二维码，把灯加入「家庭」。" = "Next, scan a QR code with your iPhone to add the lamp to Apple Home.";
+"继续添加" = "Add Another";
+"下一步" = "Next";
+"完成" = "Done";
+
+/* Pairing */
+"加入「家庭」" = "Add to Apple Home";
+"配对二维码" = "Pairing QR code";
+"1. 让 iPhone 和这台 Mac 连接同一个网络" = "1. Connect the iPhone and this Mac to the same network";
+"2. 打开「家庭」App，点右上角的 +，选择“添加配件”" = "2. Open the Home app, tap + and choose “Add Accessory”";
+"3. 扫描上面的二维码" = "3. Scan the QR code above";
+"4. 提示“未认证的配件”时，选择“仍然添加”" = "4. When it says “Uncertified Accessory”, choose “Add Anyway”";
+"以后添加的灯会自动出现在「家庭」App 里。要让家人也能控制，请在「家庭」App 里邀请他们。" = "Lamps you add later appear in the Home app by themselves. To let others control them, invite them in the Home app.";
+
+/* Settings */
+"设置" = "Settings";
+"登录时自动打开" = "Open at login";
+"不让这台 Mac 自动睡眠" = "Keep this Mac awake";
+"Mac 睡眠时，「家庭」App 会显示灯具未响应。显示器仍会正常关闭。" = "While the Mac sleeps, the Home app shows “No Response”. The display still turns off as usual.";
+"请在“系统设置 › 通用 › 登录项与扩展”中允许 TankLight。" = "Please allow TankLight in System Settings › General › Login Items & Extensions.";
+"灯具" = "Lamps";
+"移除…" = "Remove…";
+"移除" = "Remove";
+"移除「%@」？" = "Remove “%@”?";
+"它在「家庭」App 里的房间、场景和自动化设置也会一起删除。灯本身不受影响，以后可以重新添加。" = "Its room, scenes and automations in the Home app are deleted as well. The lamp itself does not change and can be added again later.";
+"「家庭」App" = "Home app";
+"状态" = "Status";
+"显示配对二维码…" = "Show QR Code…";
+"与所有设备解除配对…" = "Unpair All Devices…";
+"与所有设备解除配对？" = "Unpair all devices?";
+"解除配对" = "Unpair";
+"只有在「家庭」App 里删除了桥接器却无法重新添加时才需要这样做。房间、场景和自动化需要重新设置。" = "Only needed if you deleted the bridge in the Home app and cannot add it again. Rooms, scenes and automations have to be set up again.";
+"版本" = "Version";
+"项目主页" = "Project page";
+"非官方项目，与灯具厂家无关。" = "Unofficial project, not affiliated with the lamps’ manufacturer.";

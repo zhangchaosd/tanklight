@@ -12,9 +12,7 @@ struct PairingView: View {
                 PairedNote(finish: finish)
             } else {
                 PairingCode(uri: homeKit.state.setupURI, code: homeKit.state.setupCode)
-                if case .blocked = homeKit.network {
-                    Notice(text: "没有本地网络权限，「家庭」App 找不到灯具", settings: .localNetwork)
-                }
+                NetworkNotice(network: homeKit.network)
             }
         }
         .padding(24)

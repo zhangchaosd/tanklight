@@ -30,6 +30,7 @@ final class LampStore {
 
     @ObservationIgnored let radio: any LampRadio
     @ObservationIgnored private var searchers = 0
+    @ObservationIgnored private var isLookingForLostLamps = false
 
     init(saved: [SavedLamp], nextAccessoryID: Int, radio: any LampRadio) {
         self.radio = radio
@@ -47,7 +48,11 @@ final class LampStore {
         radioChanged()
         Task {
             while true {
+                try? await Task.sleep(for: .seconds(50))
+                isLookingForLostLamps = lamps.contains { $0.searchTime > .seconds(60) }
+                updateScanning()
                 try? await Task.sleep(for: .seconds(10))
+                isLookingForLostLamps = false
                 updateScanning()
             }
         }
@@ -76,13 +81,16 @@ final class LampStore {
         updateScanning()
     }
 
-    /// Besides the user's searches, scanning helps to find a lamp again that lost its connection.
+    /// Lamps reconnect without scanning unless macOS has given them a new identifier, so a short scan
+    /// once a minute is enough for those that stay away.
     private func updateScanning() {
-        radio.isScanning = searchers > 0 || lamps.contains { $0.link == .searching }
+        radio.isScanning = searchers > 0 || isLookingForLostLamps
     }
 
     private func found(_ advertisement: LampAdvertisement) {
-        lamp(advertisement.address)?.retrySoon(at: advertisement.peripheral)
+        if let lamp = lamp(advertisement.address), lamp.link == .searching {
+            Task { await lamp.moved(to: advertisement.peripheral, over: radio) }
+        }
         guard searchers > 0 else { return }
         let entry = NearbyLamp(
             advertisement: advertisement, support: LampModel.support(forLampNamed: advertisement.name), lastSeen: .now)

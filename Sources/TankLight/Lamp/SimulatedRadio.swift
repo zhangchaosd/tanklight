@@ -30,10 +30,12 @@ final class SimulatedRadio: LampRadio {
     }
 
     func connect(
-        to peripheral: UUID, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
+        to peripheral: UUID, patiently: Bool, received: @escaping ([UInt8]) -> Void, closed: @escaping () -> Void
     ) async throws -> any LampWire {
         guard let lamp = lamps.first(where: { $0.peripheral == peripheral }) else { throw LampError.notInRange }
-        try await Task.sleep(for: .milliseconds(200))
+        repeat {
+            try await Task.sleep(for: .milliseconds(200))
+        } while patiently && !(lamp.hasPower && lamp.wire == nil)
         guard lamp.hasPower, lamp.wire == nil else { throw LampError.notInRange }
         let wire = SimulatedWire(lamp: lamp, received: received, closed: closed)
         lamp.wire = wire
