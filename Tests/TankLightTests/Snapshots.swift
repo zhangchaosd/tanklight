@@ -50,7 +50,9 @@ struct Snapshots {
             let image = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: image)
             let file = URL(filePath: folder!).appending(path: name + suffix + ".png")
-            try image.representation(using: .png, properties: [:])!.write(to: file)
+            // Otherwise the file would contain the colour profile, and with it the name, of the display.
+            let neutral = try #require(image.converting(to: .sRGB, renderingIntent: .default))
+            try neutral.representation(using: .png, properties: [:])!.write(to: file)
             window.contentView = nil
         }
     }
