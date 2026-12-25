@@ -98,7 +98,7 @@ extension LampConnection {
 
     /// Makes this app the owner of a lamp that was switched on less than ten minutes ago, whether
     /// or not it had an owner before. Follows the steps of the vendor app, without its server. The
-    /// first one resets the lamp's colours, but not its Wi-Fi settings.
+    /// first one resets the lamp's colours and schedule, but not its Wi-Fi settings.
     func claim(with token: UInt32) async throws {
         send(.initialize)
         try await Task.sleep(for: .milliseconds(500))

@@ -187,8 +187,8 @@ final class LampStore {
         lamps.append(lamp)
         Log.lamp.notice("added \(model.name, privacy: .public)")
         watch(lamp)
-        // Adding resets a lamp to its factory colours. This brings back those we know, and it ends the
-        // schedule that a lamp may have stored.
+        // Adding resets a lamp to its factory colours, and some then follow a schedule of the factory.
+        // This ends that and brings back the colours we know.
         lamp.deliver()
         onChange(nil, .details)
         return lamp

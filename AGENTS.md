@@ -15,7 +15,7 @@
 再把会发生的变化告诉用户，得到同意后再动手：
 
 - 灯添加到 TankLight 后，厂家 App 不能再通过蓝牙控制它。想换回去，把灯断电再通电，在厂家 App 里重新添加。
-- 添加时灯会初始化：光色回到出厂设置，灯里存的行程（定时）不再执行，以后用「家庭」App 的自动化代替。
+- 添加时灯会初始化：光色回到出厂设置，灯里存的行程（定时）会被清除，以后用「家庭」App 的自动化代替。
 - TankLight 只用蓝牙。灯如果以前在厂家 App 里设置过 Wi-Fi，它自己仍会联网；用户不想让它联网的话，可以在路由器里禁止它。
 - Mac 要一直开着，并且在灯的蓝牙范围内。
 
@@ -36,7 +36,7 @@ open /Applications/TankLight.app
 
 校验不通过就停下来告诉用户。
 
-如果已经装过旧版本，先运行 `/Applications/TankLight.app/Contents/MacOS/TankLight quit`，删除旧的 `/Applications/TankLight.app`，再解压新版本。灯和配对信息存在别处，不会丢。
+如果已经装过旧版本，先运行 `/Applications/TankLight.app/Contents/MacOS/TankLight quit`，删除旧的 `/Applications/TankLight.app`，再解压新版本。灯和配对信息存在别处，不会丢。打开新版本时 macOS 会再问一次蓝牙权限，请用户点“允许”。
 
 ## 2. 权限
 

@@ -111,8 +111,9 @@ final class SimulatedLamp {
         levels = model.levels(for: model.preset(named: saved.preset).mix(at: saved.brightness))
     }
 
-    /// The one model measured so far, NL-5S-530-S41, reports the levels it is heading for as soon as
-    /// it starts to fade. These lamps report those of the moment, which is harder to deal with.
+    /// The models measured so far, NL-5S-530-S41 and NL-6S-6140-P32, report the levels they are heading
+    /// for as soon as they start to fade. These lamps report those of the moment, which is harder to
+    /// deal with.
     private var reportedLevels: [UInt8] {
         guard isOn else { return [0, 0, 0, 0, 0] }
         let progress = min(switched.duration(to: .now) / .seconds(1.5), 1)
