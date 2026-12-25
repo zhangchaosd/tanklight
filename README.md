@@ -12,11 +12,11 @@
 - 只用蓝牙和家里的局域网，App 本身不连接互联网
 - 亮度、颜色和风扇转速都按厂家为每个型号设定的参数表发送
 
-> 非官方项目，与尼特利无关。目前是早期测试版，作者实际用过的型号只有 NL-5S-530-S41 和 NL-6S-6140-P32。
+> 非官方项目，与尼特利无关。作者实际用过的型号只有 NL-5S-530-S41 和 NL-6S-6140-P32；其他型号按厂家的参数表支持，还没有实测。
 
 ## 需要什么
 
-- 一台 Apple 芯片的 Mac，macOS 14 或更新版本，放在灯的蓝牙范围内，并且平时一直开着
+- 一台 Apple 芯片的 Mac，macOS 14 或更新版本（目前只在 macOS 27 上测试过），放在灯的蓝牙范围内，并且平时一直开着
 - 灯的型号在[支持列表](MODELS.md)里
 - 想在外面控制，或者用「家庭」App 的自动化，还需要 HomePod 或 Apple TV 作为家居中枢
 
@@ -71,3 +71,5 @@ Scripts/build-app.sh              # 生成 dist/TankLight.app
 ```
 
 没有灯也能运行：`TANKLIGHT_SIMULATE='NL-5S-530-S41*'` 会用模拟的灯代替蓝牙，见 [Launch.swift](Sources/TankLight/App/Launch.swift)。
+
+发布新版本：修改 `Support/Info.plist` 里的两个版本号并提交，运行 `Scripts/build-app.sh`，再用 `gh release create v<版本号> dist/TankLight-*` 上传。

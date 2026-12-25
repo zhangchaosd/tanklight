@@ -32,8 +32,6 @@ ditto -x -k TankLight-macos-arm64.zip /Applications
 open /Applications/TankLight.app
 ```
 
-如果下载返回 404，用户又登录了 `gh`，可以改用 `gh release download --repo zhangchaosd/tanklight --pattern 'TankLight-*'`。
-
 校验不通过就停下来告诉用户。
 
 如果已经装过旧版本，先运行 `/Applications/TankLight.app/Contents/MacOS/TankLight quit`，删除旧的 `/Applications/TankLight.app`，再解压新版本。灯和配对信息存在别处，不会丢。打开新版本时 macOS 会再问一次蓝牙权限，请用户点“允许”。
