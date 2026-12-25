@@ -185,6 +185,7 @@ private struct HomeStatus: View {
             NetworkNotice(network: model.homeKit.network)
             HStack {
                 Label(model.homeKit.state.isPaired ? "已加入「家庭」" : "尚未加入「家庭」", systemImage: "house")
+                    .labelStyle(AlignedLabelStyle())
                 Spacer()
                 if !model.homeKit.state.isPaired {
                     Button("加入…") { model.windows.show(.pairing, for: model) }
@@ -198,12 +199,50 @@ private struct MenuFooter: View {
     let model: AppModel
 
     var body: some View {
-        HStack {
-            Button("添加灯具…") { model.windows.show(.addLamp, for: model) }
-            Button("设置…") { model.windows.show(.settings, for: model) }
-            Spacer()
-            Button("退出") { model.quit() }
+        VStack(spacing: 0) {
+            Button("添加灯具…", systemImage: "plus") { model.windows.show(.addLamp, for: model) }
+            Button("设置…", systemImage: "gearshape") { model.windows.show(.settings, for: model) }
+            Button("退出", systemImage: "power") { model.quit() }
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(MenuItemStyle())
+        .padding(-MenuItem.margin)          // so that the icons line up with everything above
+    }
+}
+
+/// Makes a button as wide as the panel and lights it up below the pointer, like an item of a menu.
+private struct MenuItemStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        MenuItem(configuration: configuration)
+    }
+}
+
+private struct MenuItem: View {
+    static let margin: CGFloat = 6
+
+    let configuration: ButtonStyleConfiguration
+    @State private var isHovered = false
+
+    var body: some View {
+        configuration.label
+            .labelStyle(AlignedLabelStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Self.margin)
+            .background(.primary.opacity(configuration.isPressed ? 0.16 : isHovered ? 0.08 : 0), in: .rect(cornerRadius: 6))
+            .contentShape(.rect)
+            .onHover { isHovered = $0 }
+            .onChange(of: configuration.isPressed) {
+                // A click closes the panel, and nobody says that the pointer is gone.
+                if !configuration.isPressed { isHovered = false }
+            }
+    }
+}
+
+/// Gives all icons the same width, so that the titles next to them line up.
+private struct AlignedLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            configuration.icon.frame(width: 18)
+            configuration.title
+        }
     }
 }
