@@ -228,6 +228,15 @@ struct LampBehaviourTests {
         #expect(!radio.lamps[0].followsSchedule)
     }
 
+    @Test(.timeLimit(.minutes(1))) func `a wrong password from another program does not lock us out`() async throws {
+        let lamp = try await add()
+        radio.lamps[0].tryWrongPassword()
+        lamp.setBrightness(40)
+        try await until { radio.lamps[0].levels == lamp.model.levels(for: lamp.preset.mix(at: 40)) }
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(lamp.link == .connected && lamp.brightness == 40)
+    }
+
     @Test(.timeLimit(.minutes(1))) func `changes at the lamp are adopted, not fought`() async throws {
         let lamp = try await add()
         var changes: [Lamp.Change] = []

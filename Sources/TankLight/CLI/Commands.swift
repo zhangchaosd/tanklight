@@ -276,6 +276,7 @@ struct Commands {
         case "power-cycle": lamp.powerCycle()
         case "disconnect": lamp.dropConnection()
         case "take-over": lamp.changeOwner()
+        case "wrong-password": lamp.tryWrongPassword()
         case "off": lamp.change(isOn: false)
         case "on": lamp.change(isOn: true)
         case "lose": lamp.messagesToLose = count

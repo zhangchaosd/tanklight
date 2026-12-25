@@ -148,6 +148,12 @@ final class SimulatedLamp {
         wire?.close()
     }
 
+    /// Another program on this Mac shares the connection and tries a password that is wrong.
+    func tryWrongPassword() {
+        isUnlocked = false
+        reply(.tokenReply, [1, 1, 90])
+    }
+
     /// A change that did not come from this app, such as the lamp's own schedule.
     func change(isOn: Bool, levels: [UInt8]? = nil) {
         self.isOn = isOn
@@ -181,7 +187,7 @@ final class SimulatedLamp {
             followsSchedule = false
             if isOn { levels = Array(frame.body[4..<9]) }
             report(kind: 1)
-        case .queryState where isUnlocked:
+        case .queryState:                   // a locked lamp still answers questions
             report(kind: 0)
         default:
             break

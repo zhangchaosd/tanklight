@@ -87,7 +87,7 @@ final class LampConnection {
 }
 
 extension LampConnection {
-    /// Every connection starts with this; until then a lamp ignores all commands.
+    /// Every connection starts with this. Until then a lamp answers questions but obeys nothing.
     func unlock(with token: UInt32) async throws {
         let reply = try await request(.verifyToken(token), reply: .tokenReply)
         Log.lamp.info("password check answered with \(Array(reply.body.prefix(2)), privacy: .public)")

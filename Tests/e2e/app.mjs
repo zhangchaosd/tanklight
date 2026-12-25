@@ -138,6 +138,9 @@ async function trouble(app) {
   await app.simulate('lose', 1, 2);
   await p.put([[2, 11, true], [2, 12, 77]]);
   await app.until('lost messages are sent again', () => app.shows(1, [85, 67, 93, 51, 0]));
+  await app.simulate('wrong-password', 1);
+  await p.put([[2, 12, 70]]);
+  await app.until('another program with a wrong password does no harm', () => app.shows(1, [78, 60, 87, 48, 0]));
   await app.simulate('disconnect', 1);
   app.check('a short interruption stays hidden', [await p.put([[2, 12, 60]]), (await p.get('2.12'))[0]], [204, 200]);
   await app.until('the command arrives after reconnecting', () => app.shows(1, [68, 55, 79, 43, 0]));

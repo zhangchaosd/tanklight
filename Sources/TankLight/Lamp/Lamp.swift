@@ -162,6 +162,7 @@ final class Lamp: Identifiable {
         delivery = Task {
             try? await Task.sleep(for: .milliseconds(50))
             while hasNews, let connection {
+                if attempts > 0 { await unlockAgain() }
                 hasNews = false
                 attempts += 1
                 if isOn != lampIsOn { settle() }
@@ -178,6 +179,13 @@ final class Lamp: Identifiable {
             }
             delivery = nil
         }
+    }
+
+    /// A lamp that ignored a message may have locked itself. That happens when another program on this
+    /// Mac, which shares the connection, tries a wrong password. Questions are still answered then.
+    private func unlockAgain() async {
+        guard let connection, !connection.isBusy else { return }
+        if (try? await connection.unlock(with: token)) == nil { connection.close() }
     }
 
     /// Lamps fade when they are switched on or off. Until that is over, the levels they report may be
