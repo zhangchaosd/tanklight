@@ -18,10 +18,10 @@ strip -S -x "$app/Contents/MacOS/TankLight"          # the symbols contain paths
 cp Support/Info.plist "$app/Contents/Info.plist"
 cp -R Support/*.lproj "$app/Contents/Resources/"
 
-icons=$(mktemp -d)
-trap 'rm -rf "$icons"' EXIT
-swift Scripts/make-icon.swift "$icons/AppIcon.iconset"
-iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$icons/AppIcon.iconset"
+temporary=$(mktemp -d)
+trap 'rm -rf "$temporary"' EXIT
+swift Scripts/make-icon.swift "$temporary/AppIcon.iconset"
+iconutil -c icns -o "$app/Contents/Resources/AppIcon.icns" "$temporary/AppIcon.iconset"
 
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
     codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
@@ -31,5 +31,9 @@ fi
 codesign --verify --strict "$app"
 
 archive=TankLight-macos-arm64.zip          # without the version, so that links to the latest one keep working
-ditto -c -k --keepParent "$app" "dist/$archive"
+# Attributes of the files would end up as "._" files, which break the signature for everyone who does
+# not unpack the zip with a tool from Apple.
+ditto -c -k --norsrc --noextattr --noqtn --noacl --keepParent "$app" "dist/$archive"
+unzip -q "dist/$archive" -d "$temporary"
+codesign --verify --strict "$temporary/TankLight.app"
 (cd dist && shasum -a 256 "$archive" | tee "$archive.sha256")
