@@ -161,7 +161,8 @@ async function trouble(app) {
 async function sharing(app) {
   await app.launch();
   await app.cli('add', a); await app.cli('add', b);
-  app.check('default names differ', (await app.cli('status')).lamps.map((x) => x.name), ['水族灯', '水族灯 2']);
+  const names = (await app.cli('status')).lamps.map((x) => x.name);      // in the language of this Mac
+  app.check('default names differ', names, [names[0], `${names[0]} 2`]);
   const p = await app.session(await app.pair()), hub = new Controller();
   app.check('share with a hub', await pairings.add(p, hub, true), 'ok');
   await app.session(hub);
