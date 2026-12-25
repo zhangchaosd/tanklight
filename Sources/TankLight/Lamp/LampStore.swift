@@ -174,29 +174,34 @@ final class LampStore {
             return try await connection.state()
         }
 
-        let previous = lamp(address)
-        // Keep the colours the lamp shows right now if they are one of the known presets.
-        let preset = model.presets.first { $0.steps.contains { model.levels(for: $0.mix) == report.levels } }
-            ?? model.defaultPreset
-        let lamp = Lamp(
-            SavedLamp(
-                address: address,
-                peripheral: found.advertisement.peripheral,
-                model: model.name,
-                name: name ?? previous?.name ?? defaultName(),
-                token: token,
-                accessoryID: previous?.accessoryID ?? nextAccessoryID,
-                preset: previous?.preset.name ?? preset.name,
-                isOn: report.isOn,
-                brightness: report.isOn ? preset.brightness(of: report.levels, in: model, current: 100) : previous?.brightness ?? 100),
-            model: model)
+        let previous = lamp(address)?.saved
+        var saved = previous ?? newcomer(address, model: model, showing: report)
+        saved.peripheral = found.advertisement.peripheral
+        saved.token = token
+        saved.isOn = report.isOn
+        if let name { saved.name = name }
+
+        let lamp = Lamp(saved, model: model)
         if previous == nil { nextAccessoryID += 1 }
         lamps.removeAll { $0.address == address }
         lamps.append(lamp)
         Log.lamp.notice("added \(model.name, privacy: .public)")
         watch(lamp)
+        // Adding resets a lamp to its factory colours. This brings back those we know, and it ends the
+        // schedule that a lamp may have stored.
+        lamp.deliver()
         onChange(nil, .details)
         return lamp
+    }
+
+    /// A lamp that is new here keeps what it shows, its factory colours.
+    private func newcomer(_ address: String, model: LampModel, showing report: LampReport) -> SavedLamp {
+        let preset = model.presets.first { $0.steps.contains { model.levels(for: $0.mix) == report.levels } }
+            ?? model.defaultPreset
+        return SavedLamp(
+            address: address, peripheral: UUID(), model: model.name, name: defaultName(), token: 0,
+            accessoryID: nextAccessoryID, preset: preset.name, isOn: report.isOn,
+            brightness: report.isOn ? preset.brightness(of: report.levels, in: model, current: 100) : 100)
     }
 
     /// Forgets a lamp. It keeps shining as it is and can be added again, here or in the vendor app.

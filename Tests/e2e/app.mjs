@@ -87,7 +87,7 @@ async function adding(app) {
   const added = await waiting;
   app.check('adds a lamp that had another owner', [added.ok, added.lamp?.name, added.lamp?.model], [true, '小缸', 'NL-5S-530-S41']);
   app.check('told the user what to do', app.progress.includes('unplug it'), true);
-  app.check('keeps the colours it had', [added.lamp?.preset, added.lamp?.brightness, added.lamp?.on], ['AT5/正白', 50, true]);
+  app.check('starts with the factory colours', [added.lamp?.preset, added.lamp?.brightness, added.lamp?.on], ['AT5/正白', 90, true]);
   await app.until('stays connected', () => app.connected());
   app.check('adds a lamp again that is connected already', (await app.cli('add', a, '--wait', '1')).ok, true);
   const lamps = (await app.cli('status')).lamps;

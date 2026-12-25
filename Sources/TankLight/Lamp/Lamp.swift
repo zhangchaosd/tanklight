@@ -151,7 +151,7 @@ final class Lamp: Identifiable {
 
     /// Sends the current state soon. Changes that come in quick succession go out together, so that
     /// "on" and "60 %" from HomeKit become one message and the lamp fades straight to 60 %.
-    private func deliver() {
+    func deliver() {
         hasNews = true
         attempts = 0
         startDelivery()
@@ -169,7 +169,8 @@ final class Lamp: Identifiable {
                 Log.lamp.info("\(self.label, privacy: .public): set \(self.isOn ? "on" : "off", privacy: .public) \(self.levels, privacy: .public)")
                 connection.send(.mainLight(isOn: isOn, levels: levels))
                 try? await Task.sleep(for: .milliseconds(150))
-                // Lamps do not acknowledge, so ask what became of it once things are quiet.
+                // A lamp reports after every message that it got. Ask once things are quiet, in case
+                // one was lost.
                 if !hasNews {
                     try? await Task.sleep(for: .milliseconds(250))
                     if !hasNews { await refresh() }
@@ -252,7 +253,7 @@ final class Lamp: Identifiable {
         self.connection = connection
         let wasReachable = isReachable
         link = .connected
-        Log.lamp.notice("\(self.label, privacy: .public): connected")
+        Log.lamp.notice("\(self.label, privacy: .public): connected, \(report.description, privacy: .public)")
 
         lampIsOn = report.isOn
         settle()                            // it may have got power just now
@@ -285,7 +286,7 @@ final class Lamp: Identifiable {
     }
 
     private func received(_ report: LampReport) {
-        Log.lamp.info("\(self.label, privacy: .public): reports \(report.isOn ? "on" : "off", privacy: .public) \(report.levels, privacy: .public)")
+        Log.lamp.info("\(self.label, privacy: .public): reports \(report.description, privacy: .public)")
         guard !hasNews else { return }
         lampIsOn = report.isOn
         if report.isOn == isOn, !isOn || report.levels == levels {

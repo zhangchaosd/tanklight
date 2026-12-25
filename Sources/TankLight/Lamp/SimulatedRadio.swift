@@ -80,6 +80,7 @@ final class SimulatedLamp {
         didSet { if isOn != oldValue { switched = .now } }
     }
     fileprivate(set) var levels: [UInt8]
+    private(set) var followsSchedule = true
     private var switched = ContinuousClock.now - .seconds(60)
     fileprivate var wire: SimulatedWire?
     fileprivate var isUnlocked = false
@@ -95,11 +96,12 @@ final class SimulatedLamp {
         poweredOn = .now - .seconds(isFresh ? 0 : 3600)
         address = [0x02, 0, 0, 0, 0, number]
         peripheral = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, number))
-        levels = if case .supported(let model) = LampModel.support(forLampNamed: name) {
-            model.levels(for: model.presets[1].mix(at: 50))
-        } else {
-            [0, 0, 0, 0, 0]
-        }
+        levels = Self.levels(of: name, at: 50)
+    }
+
+    private static func levels(of name: String, at brightness: Int) -> [UInt8] {
+        guard case .supported(let model) = LampModel.support(forLampNamed: name) else { return [0, 0, 0, 0, 0] }
+        return model.levels(for: model.presets[1].mix(at: brightness))
     }
 
     fileprivate func restore(_ saved: SavedLamp) {
@@ -109,8 +111,8 @@ final class SimulatedLamp {
         levels = model.levels(for: model.preset(named: saved.preset).mix(at: saved.brightness))
     }
 
-    /// Whether real lamps report the levels of the moment while they fade in, or the ones they are
-    /// heading for, is not known. These do the former, which is harder to deal with.
+    /// The one model measured so far, NL-5S-530-S41, reports the levels it is heading for as soon as
+    /// it starts to fade. These lamps report those of the moment, which is harder to deal with.
     private var reportedLevels: [UInt8] {
         guard isOn else { return [0, 0, 0, 0, 0] }
         let progress = min(switched.duration(to: .now) / .seconds(1.5), 1)
@@ -156,6 +158,9 @@ final class SimulatedLamp {
     fileprivate func handle(_ bytes: [UInt8]) {
         guard let frame = Frame(bytes: bytes) else { return }
         switch frame.command {
+        case .initialize:
+            isOn = true
+            levels = Self.levels(of: name, at: 90)
         case .token:
             let kind = frame.body[0]
             let value = frame.body[1...4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
@@ -173,6 +178,7 @@ final class SimulatedLamp {
                 return
             }
             isOn = frame.body[0] == 1
+            followsSchedule = false
             if isOn { levels = Array(frame.body[4..<9]) }
             report(kind: 1)
         case .queryState where isUnlocked:
@@ -183,7 +189,7 @@ final class SimulatedLamp {
     }
 
     private func report(kind: UInt8) {
-        reply(.state, [kind, 0, 0, isOn ? 1 : 0, 1, 0] + reportedLevels + [0, 0])
+        reply(.state, [kind, 0, 0, isOn ? 1 : 0, followsSchedule ? 0 : 1, 0] + reportedLevels + [0, 0])
     }
 
     private func reply(_ command: Frame.Command, _ body: [UInt8]) {

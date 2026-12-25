@@ -94,14 +94,18 @@ nonisolated extension Frame {
     }
 }
 
-/// What a lamp answers to `queryState` and sends on its own after a change.
-nonisolated struct LampReport: Equatable {
+/// What a lamp answers to `queryState` and sends on its own after every change, no matter who made it.
+nonisolated struct LampReport: Equatable, CustomStringConvertible {
     var isOn: Bool
+    var followsSchedule: Bool       // the one stored in the lamp, until someone sets the light by hand
     var levels: [UInt8]
+
+    var description: String { "\(isOn ? "on" : "off") \(levels)\(followsSchedule ? ", on schedule" : "")" }
 
     init?(_ frame: Frame) {
         guard frame.command == .state, frame.body.count >= 11 else { return nil }
         isOn = frame.body[3] == 1
+        followsSchedule = frame.body[4] == 0
         levels = Array(frame.body[6..<11])
     }
 }

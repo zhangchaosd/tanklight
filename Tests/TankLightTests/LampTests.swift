@@ -24,6 +24,7 @@ struct FrameTests {
         let short = try #require(Frame(bytes: Frame(.state, state).bytes))
         #expect(LampReport(short) == LampReport(Frame(.state, state)))
         #expect(LampReport(short)?.isOn == true)
+        #expect(LampReport(short)?.followsSchedule == false)
         #expect(LampReport(short)?.levels == [37, 116, 89, 53, 110])
 
         var long: [UInt8] = [0x6A, 0, 1, 7, 0, 9, 20, 0, 0, 0] + state
@@ -149,8 +150,9 @@ struct LampBehaviourTests {
     }
 
     private func add() async throws -> Lamp {
+        let before = radio.lamps[0].lightCommands
         let lamp = try await store.add("02:00:00:00:00:01", timeout: .seconds(10))
-        try await until { lamp.link == .connected }
+        try await until { lamp.link == .connected && radio.lamps[0].lightCommands > before }
         return lamp
     }
 
@@ -203,6 +205,8 @@ struct LampBehaviourTests {
 
     @Test(.timeLimit(.minutes(1))) func `a lamp that someone else took over says so`() async throws {
         let lamp = try await add()
+        lamp.setPreset("自然/自然")
+        lamp.setBrightness(30)
         radio.lamps[0].changeOwner()
         try await until { lamp.link == .refused }
         #expect(!lamp.isReachable)
@@ -210,17 +214,29 @@ struct LampBehaviourTests {
         try await Task.sleep(for: .milliseconds(2500))
         let again = try await add()
         #expect(again.accessoryID == lamp.accessoryID && store.lamps.count == 1)
+
+        // Adding resets the lamp, but its settings here come back.
+        #expect(again.preset.name == "自然/自然" && again.brightness == 30)
+        try await until { radio.lamps[0].levels == again.model.levels(for: again.preset.mix(at: 30)) }
+    }
+
+    @Test(.timeLimit(.minutes(1))) func `a new lamp keeps its factory colours, but not its schedule`() async throws {
+        #expect(radio.lamps[0].followsSchedule)
+        let lamp = try await add()
+        #expect(lamp.preset.name == "AT5/正白" && lamp.brightness == 90 && lamp.isOn)
+        #expect(radio.lamps[0].levels == lamp.model.levels(for: lamp.preset.mix(at: 90)))
+        #expect(!radio.lamps[0].followsSchedule)
     }
 
     @Test(.timeLimit(.minutes(1))) func `changes at the lamp are adopted, not fought`() async throws {
         let lamp = try await add()
         var changes: [Lamp.Change] = []
         lamp.onChange = { changes.append($0) }
-        radio.lamps[0].change(isOn: true, levels: lamp.model.levels(for: lamp.preset.mix(at: 90)))
-        try await until { lamp.brightness == 90 }
+        radio.lamps[0].change(isOn: true, levels: lamp.model.levels(for: lamp.preset.mix(at: 60)))
+        try await until { lamp.brightness == 60 }
         radio.lamps[0].change(isOn: false)
         try await until { !lamp.isOn }
         #expect(changes == [.brightness, .power])
-        #expect(lamp.brightness == 90)
+        #expect(lamp.brightness == 60)
     }
 }
